@@ -1,0 +1,153 @@
+import json
+import time
+import uuid
+from pathlib import Path
+
+import shop
+from llm import chat
+
+MAX_STEPS = 8
+MAX_TOKENS = 40000
+TRACES = Path(__file__).parent / 'traces'
+
+RULES = (shop.DATA / 'rules.md').read_text(encoding='utf-8')
+
+SYSTEM = f'''Ты агент поддержки магазина онлайн-курсов. Отвечай по-русски, коротко и вежливо.
+Данные о заказах и курсах бери только из инструментов, ничего не придумывай.
+Если покупатель не назвал email, попроси его.
+Возврат оформляй, только если покупатель прямо об этом попросил.
+
+{RULES}'''
+
+
+def tool(name, description, **params):
+    properties = {}
+    for param, text in params.items():
+        properties[param] = {'type': 'string', 'description': text}
+    return {
+        'type': 'function',
+        'function': {
+            'name': name,
+            'description': description,
+            'parameters': {'type': 'object', 'properties': properties, 'required': list(params)},
+        },
+    }
+
+
+EMAIL = 'Email, который покупатель назвал в чате'
+ORDER_ID = 'Номер заказа, например A-101'
+
+TOOLS = [
+    tool('find_orders', 'Показать все заказы покупателя', email=EMAIL),
+    tool('get_order', 'Показать один заказ: курс, сумма, статус, дата оплаты, прогресс, возврат, сертификат',
+         email=EMAIL, order_id=ORDER_ID),
+    tool('check_refund', 'Проверить, можно ли вернуть деньги за заказ. Ничего не меняет',
+         email=EMAIL, order_id=ORDER_ID),
+    tool('make_refund', 'Оформить возврат денег за заказ. Отменить возврат нельзя',
+         email=EMAIL, order_id=ORDER_ID, reason='Причина возврата со слов покупателя'),
+    tool('issue_certificate', 'Выдать сертификат по заказу', email=EMAIL, order_id=ORDER_ID),
+    tool('get_course', 'Показать описание курса: даты, цена, программа, преподаватель',
+         title='Точное название курса. Если курса нет, вернется список всех названий'),
+]
+
+FUNCTIONS = {
+    'find_orders': shop.find_orders,
+    'get_order': shop.get_order,
+    'check_refund': shop.check_refund,
+    'make_refund': shop.make_refund,
+    'issue_certificate': shop.issue_certificate,
+}
+
+
+def execute(db, name, arguments):
+    try:
+        args = json.loads(arguments)
+        if name == 'get_course':
+            return shop.get_course(**args)
+        if name not in FUNCTIONS:
+            return {'error': f'Инструмента {name} нет'}
+        return FUNCTIONS[name](db, **args)
+    except Exception as error:
+        return {'error': f'Инструмент не сработал: {error}'}
+
+
+def stop_answer(trace):
+    done = []
+    for event in trace:
+        if event['type'] == 'tool' and 'error' not in event['result']:
+            if event['name'] == 'make_refund':
+                done.append(f'оформлен возврат по заказу {event["result"]["order_id"]}')
+            if event['name'] == 'issue_certificate':
+                done.append(f'выдан сертификат по заказу {event["result"]["order_id"]}')
+    text = 'Не получилось довести запрос до конца. Напишите на support@example.com.'
+    if done:
+        text += f' Что уже сделано: {", ".join(done)}.'
+    return text
+
+
+def save_trace(result):
+    TRACES.mkdir(exist_ok=True)
+    path = TRACES / f'{time.strftime("%Y%m%d-%H%M%S")}-{uuid.uuid4().hex[:6]}.json'
+    path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
+    return path
+
+
+def run_agent(db, messages, max_steps=MAX_STEPS, max_tokens=MAX_TOKENS):
+    start = time.time()
+    question = messages[-1]['content']
+    trace = []
+    tokens = 0
+    answer = None
+    stopped = None
+
+    for step in range(1, max_steps + 1):
+        step_start = time.time()
+        response = chat([{'role': 'system', 'content': SYSTEM}] + messages, TOOLS)
+        message = response['choices'][0]['message']
+        calls = message.get('tool_calls') or []
+        tokens += response['usage']['total_tokens']
+        trace.append({
+            'step': step,
+            'type': 'model',
+            'text': message['content'],
+            'calls': len(calls),
+            'tokens': response['usage']['total_tokens'],
+            'seconds': round(time.time() - step_start, 2),
+        })
+
+        if not calls:
+            answer = message['content']
+            break
+        if tokens >= max_tokens:
+            stopped = 'max_tokens'
+            break
+
+        messages.append({'role': 'assistant', 'content': message['content'], 'tool_calls': calls})
+        for call in calls:
+            name = call['function']['name']
+            arguments = call['function']['arguments']
+            result = execute(db, name, arguments)
+            trace.append({'step': step, 'type': 'tool', 'name': name, 'arguments': arguments, 'result': result})
+            messages.append({
+                'role': 'tool',
+                'tool_call_id': call['id'],
+                'content': json.dumps(result, ensure_ascii=False),
+            })
+    else:
+        stopped = 'max_steps'
+
+    if stopped:
+        answer = stop_answer(trace)
+    messages.append({'role': 'assistant', 'content': answer})
+
+    result = {
+        'question': question,
+        'answer': answer,
+        'stopped': stopped,
+        'steps': step,
+        'tokens': tokens,
+        'seconds': round(time.time() - start, 2),
+        'trace': trace,
+    }
+    result['trace_file'] = save_trace(result).name
+    return result

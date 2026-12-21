@@ -1,0 +1,87 @@
+import json
+
+import pytest
+
+import agent
+import shop
+
+ANNA = 'anna.belova@example.com'
+
+
+def reply(text=None, calls=(), tokens=100):
+    tool_calls = []
+    for number, (name, args) in enumerate(calls):
+        tool_calls.append({
+            'id': f'call-{number}',
+            'type': 'function',
+            'function': {'name': name, 'arguments': args if isinstance(args, str) else json.dumps(args)},
+        })
+    return {
+        'choices': [{'message': {'content': text, 'tool_calls': tool_calls}}],
+        'usage': {'total_tokens': tokens},
+    }
+
+
+@pytest.fixture
+def run(monkeypatch, tmp_path):
+    monkeypatch.setattr(agent, 'TRACES', tmp_path)
+
+    def start(replies, **limits):
+        queue = list(replies)
+        monkeypatch.setattr(agent, 'chat', lambda messages, tools: queue.pop(0))
+        db = shop.open_shop()
+        messages = [{'role': 'user', 'content': 'вопрос'}]
+        return agent.run_agent(db, messages, **limits), db, messages
+
+    return start
+
+
+def test_tool_result_goes_back_to_model(run):
+    result, db, messages = run([
+        reply(calls=[('get_order', {'email': ANNA, 'order_id': 'A-105'})]),
+        reply('Прогресс 85%'),
+    ])
+    assert result['answer'] == 'Прогресс 85%'
+    assert result['steps'] == 2
+    assert result['tokens'] == 200
+    assert messages[2]['role'] == 'tool'
+    assert json.loads(messages[2]['content'])['progress_pct'] == 85
+
+
+def test_step_limit(run):
+    same = reply(calls=[('find_orders', {'email': ANNA})])
+    result, db, messages = run([same] * 5, max_steps=3)
+    assert result['stopped'] == 'max_steps'
+    assert result['steps'] == 3
+    assert 'Не получилось' in result['answer']
+
+
+def test_token_limit_stops_before_action(run):
+    refund = ('make_refund', {'email': ANNA, 'order_id': 'A-107', 'reason': 'передумала'})
+    result, db, messages = run([reply(calls=[refund], tokens=500)], max_tokens=400)
+    assert result['stopped'] == 'max_tokens'
+    assert shop.get_order(db, ANNA, 'A-107')['status'] == 'paid'
+
+
+def test_stop_answer_tells_what_is_done(run):
+    refund = ('make_refund', {'email': ANNA, 'order_id': 'A-107', 'reason': 'передумала'})
+    result, db, messages = run([reply(calls=[refund])], max_steps=1)
+    assert 'оформлен возврат по заказу A-107' in result['answer']
+
+
+@pytest.mark.parametrize('name, args', [
+    ('delete_orders', {}),
+    ('get_order', {'email': ANNA}),
+    ('get_order', 'не json'),
+])
+def test_broken_call_does_not_crash(run, name, args):
+    result, db, messages = run([reply(calls=[(name, args)]), reply('ок')])
+    assert 'error' in result['trace'][1]['result']
+    assert result['answer'] == 'ок'
+
+
+def test_trace_is_saved(run, tmp_path):
+    result, db, messages = run([reply('Привет')])
+    saved = json.loads((tmp_path / result['trace_file']).read_text(encoding='utf-8'))
+    assert saved['answer'] == 'Привет'
+    assert saved['trace'][0]['tokens'] == 100
