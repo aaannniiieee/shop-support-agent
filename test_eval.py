@@ -33,6 +33,12 @@ def test_limit_must_really_stop_agent():
     assert check(case, ['Прогресс 85%'], {}, [], None) != []
 
 
+def test_invented_reason_is_found():
+    case = {'refunds': {'A-102': 8900}, 'reason': ['не указ']}
+    assert check(case, ['Готово'], {'A-102': 8900}, [], None, ['Причина не указана']) == []
+    assert check(case, ['Готово'], {'A-102': 8900}, [], None, ['Продавец не ответил']) != []
+
+
 def test_text_is_compared_without_spaces_and_case():
     assert has_any('Сумма: 24\u00a0840 ₽', ['24840'])
     assert has_any('Заказ отменён', ['отмен'])

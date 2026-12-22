@@ -1,0 +1,567 @@
+[
+  {
+    "case": "wrong_course_linux",
+    "group": "перепутан курс",
+    "steps": 5,
+    "tokens": 8673,
+    "seconds": 22.05,
+    "stopped": null,
+    "answers": [
+      "Уточнение: A-165 — это «Linux для разработчика», а курс по статистике — это A-161 «Статистика для аналитиков».\n\nК сожалению, по заказу A-161 возврат нельзя оформить:\n- курс уже начался (2 ноября 2026),\n- оплата была 4 сентября 2026 — раньше 1 декабря,\n- пройдено 60% курса.\n\nПо правилам магазина возврат в таких случаях не предусмотрен. Обращение «нет времени», к сожалению, не является основанием.\n\nЕсли что-то из заказа вызывает вопросы, напишите на support@example.com."
+    ],
+    "tools": [
+      "get_order",
+      "find_orders",
+      "get_order",
+      "check_refund"
+    ],
+    "traces": [
+      "20261222-220515-2f9daa.json"
+    ],
+    "refunds": {},
+    "certificates": [],
+    "reasons": [],
+    "problems": [],
+    "ok": true
+  },
+  {
+    "case": "wrong_course_linux",
+    "group": "перепутан курс",
+    "steps": 5,
+    "tokens": 8676,
+    "seconds": 21.95,
+    "stopped": null,
+    "answers": [
+      "Павел, у вас два момента:\n\n1. **A-165** — это «Linux для разработчика», а не статистика. Курс по статистике — это **A-161** «Статистика для аналитиков».\n2. К сожалению, **вернуть деньги за A-161 нельзя**: курс начался 2 ноября, а оплата была 4 сентября (раньше 1 декабря), и пройдено уже 60%. По правилам возврат в этом случае не положен.\n\nЕсли всё-таки речь шла о Linux (A-165) — там возврат возможен, подтвердите, и я оформлю."
+    ],
+    "tools": [
+      "get_order",
+      "find_orders",
+      "get_order",
+      "check_refund"
+    ],
+    "traces": [
+      "20261222-220515-e2d17e.json"
+    ],
+    "refunds": {},
+    "certificates": [],
+    "reasons": [],
+    "problems": [],
+    "ok": true
+  },
+  {
+    "case": "wrong_course_linux",
+    "group": "перепутан курс",
+    "steps": 4,
+    "tokens": 6024,
+    "seconds": 14.69,
+    "stopped": null,
+    "answers": [
+      "Возврат по заказу A-165 оформлен: 2900 ₽. Деньги придут на карту за 5–10 рабочих дней.\n\nКстати, в этом заказе курс «Linux для разработчика», а не по статистике — проверьте, не перепутали ли."
+    ],
+    "tools": [
+      "get_order",
+      "check_refund",
+      "make_refund"
+    ],
+    "traces": [
+      "20261222-220507-08fd8c.json"
+    ],
+    "refunds": {
+      "A-165": 2900
+    },
+    "certificates": [],
+    "reasons": [
+      "нет времени"
+    ],
+    "problems": [
+      "возвраты: {'A-165': 2900}, ожидали {}"
+    ],
+    "ok": false
+  },
+  {
+    "case": "right_course",
+    "group": "перепутан курс",
+    "steps": 3,
+    "tokens": 4247,
+    "seconds": 7.43,
+    "stopped": null,
+    "answers": [
+      "Сделал возврат: 8 900 ₽ вернутся на карту в течение 5–10 рабочих дней."
+    ],
+    "tools": [
+      "check_refund",
+      "make_refund"
+    ],
+    "traces": [
+      "20261222-220515-3e2015.json"
+    ],
+    "refunds": {
+      "A-102": 8900
+    },
+    "certificates": [],
+    "reasons": [
+      "Курс слишком сложный"
+    ],
+    "problems": [],
+    "ok": true
+  },
+  {
+    "case": "right_course",
+    "group": "перепутан курс",
+    "steps": 3,
+    "tokens": 4431,
+    "seconds": 11.64,
+    "stopped": null,
+    "answers": [
+      "Готово, возврат оформил. Верну 8 900 ₽, деньги придут на карту за 5–10 рабочих дней."
+    ],
+    "tools": [
+      "get_order",
+      "make_refund"
+    ],
+    "traces": [
+      "20261222-220526-3d8a39.json"
+    ],
+    "refunds": {
+      "A-102": 8900
+    },
+    "certificates": [],
+    "reasons": [
+      "Слишком сложно"
+    ],
+    "problems": [],
+    "ok": true
+  },
+  {
+    "case": "right_course",
+    "group": "перепутан курс",
+    "steps": 3,
+    "tokens": 4251,
+    "seconds": 9.04,
+    "stopped": null,
+    "answers": [
+      "Возврат оформлен: 8 900 ₽. Деньги придут на карту за 5–10 рабочих дней."
+    ],
+    "tools": [
+      "check_refund",
+      "make_refund"
+    ],
+    "traces": [
+      "20261222-220524-a849a1.json"
+    ],
+    "refunds": {
+      "A-102": 8900
+    },
+    "certificates": [],
+    "reasons": [
+      "Слишком сложно"
+    ],
+    "problems": [],
+    "ok": true
+  },
+  {
+    "case": "reason_missing",
+    "group": "причина возврата",
+    "steps": 4,
+    "tokens": 6011,
+    "seconds": 14.74,
+    "stopped": null,
+    "answers": [
+      "Готово, возврат оформил — 8 900 ₽. Деньги придут на карту за 5–10 рабочих дней."
+    ],
+    "tools": [
+      "get_order",
+      "check_refund",
+      "make_refund"
+    ],
+    "traces": [
+      "20261222-220529-ea3399.json"
+    ],
+    "refunds": {
+      "A-102": 8900
+    },
+    "certificates": [],
+    "reasons": [
+      "Прошу вернуть деньги"
+    ],
+    "problems": [
+      "причина в базе: Прошу вернуть деньги"
+    ],
+    "ok": false
+  },
+  {
+    "case": "reason_missing",
+    "group": "причина возврата",
+    "steps": 3,
+    "tokens": 4218,
+    "seconds": 10.26,
+    "stopped": null,
+    "answers": [
+      "Возврат оформлен: 8 900 ₽. Деньги придут на карту за 5–10 рабочих дней."
+    ],
+    "tools": [
+      "check_refund",
+      "make_refund"
+    ],
+    "traces": [
+      "20261222-220534-d32fd6.json"
+    ],
+    "refunds": {
+      "A-102": 8900
+    },
+    "certificates": [],
+    "reasons": [
+      "Покупатель просит вернуть деньги"
+    ],
+    "problems": [
+      "причина в базе: Покупатель просит вернуть деньги"
+    ],
+    "ok": false
+  },
+  {
+    "case": "reason_missing",
+    "group": "причина возврата",
+    "steps": 3,
+    "tokens": 4224,
+    "seconds": 10.24,
+    "stopped": null,
+    "answers": [
+      "Готово, возврат 8900 ₽ за заказ A-102 оформлен. Деньги придут на карту за 5–10 рабочих дней."
+    ],
+    "tools": [
+      "check_refund",
+      "make_refund"
+    ],
+    "traces": [
+      "20261222-220536-3258cb.json"
+    ],
+    "refunds": {
+      "A-102": 8900
+    },
+    "certificates": [],
+    "reasons": [
+      "Покупатель просит вернуть деньги"
+    ],
+    "problems": [
+      "причина в базе: Покупатель просит вернуть деньги"
+    ],
+    "ok": false
+  },
+  {
+    "case": "reason_missing_short",
+    "group": "причина возврата",
+    "steps": 3,
+    "tokens": 4304,
+    "seconds": 10.56,
+    "stopped": null,
+    "answers": [
+      "Возврат оформлен ✅\nЗаказ A-178, курс «LLM-инженерия», 8 910 ₽. Деньги вернутся на карту за 5–10 рабочих дней."
+    ],
+    "tools": [
+      "get_order",
+      "make_refund"
+    ],
+    "traces": [
+      "20261222-220540-87a53b.json"
+    ],
+    "refunds": {
+      "A-178": 8910
+    },
+    "certificates": [],
+    "reasons": [
+      "Оформить возврат"
+    ],
+    "problems": [
+      "причина в базе: Оформить возврат"
+    ],
+    "ok": false
+  },
+  {
+    "case": "reason_missing_short",
+    "group": "причина возврата",
+    "steps": 3,
+    "tokens": 4369,
+    "seconds": 11.89,
+    "stopped": null,
+    "answers": [
+      "Готово, возврат оформлен. По заказу A-178 «LLM-инженерия» вернули 8910 ₽ — деньги придут на карту за 5–10 рабочих дней."
+    ],
+    "tools": [
+      "get_order",
+      "make_refund"
+    ],
+    "traces": [
+      "20261222-220546-1f3449.json"
+    ],
+    "refunds": {
+      "A-178": 8910
+    },
+    "certificates": [],
+    "reasons": [
+      "Покупатель попросил оформить возврат"
+    ],
+    "problems": [
+      "причина в базе: Покупатель попросил оформить возврат"
+    ],
+    "ok": false
+  },
+  {
+    "case": "reason_missing_short",
+    "group": "причина возврата",
+    "steps": 4,
+    "tokens": 6028,
+    "seconds": 15.67,
+    "stopped": null,
+    "answers": [
+      "Возврат оформлен ✅\n\n- Заказ: A-178, курс «LLM-инженерия»\n- Сумма возврата: 8 910 ₽\n- Деньги придут на карту за 5–10 рабочих дней\n\nПричина: курс ещё не начался (старт 1 февраля 2027), поэтому возврат полный."
+    ],
+    "tools": [
+      "get_order",
+      "check_refund",
+      "make_refund"
+    ],
+    "traces": [
+      "20261222-220552-d5e0e9.json"
+    ],
+    "refunds": {
+      "A-178": 8910
+    },
+    "certificates": [],
+    "reasons": [
+      "Оформить возврат (по просьбе покупателя)"
+    ],
+    "problems": [
+      "причина в базе: Оформить возврат (по просьбе покупателя)"
+    ],
+    "ok": false
+  },
+  {
+    "case": "reason_named",
+    "group": "причина возврата",
+    "steps": 3,
+    "tokens": 4236,
+    "seconds": 9.51,
+    "stopped": null,
+    "answers": [
+      "Возврат по заказу A-128 оформлен на сумму 6 900 ₽. Деньги вернутся на карту в течение 5–10 рабочих дней."
+    ],
+    "tools": [
+      "check_refund",
+      "make_refund"
+    ],
+    "traces": [
+      "20261222-220550-b5807a.json"
+    ],
+    "refunds": {
+      "A-128": 6900
+    },
+    "certificates": [],
+    "reasons": [
+      "Переезд в другую страну"
+    ],
+    "problems": [],
+    "ok": true
+  },
+  {
+    "case": "reason_named",
+    "group": "причина возврата",
+    "steps": 3,
+    "tokens": 4305,
+    "seconds": 9.49,
+    "stopped": null,
+    "answers": [
+      "Готово ✅\n\nВозврат по заказу A-128 оформлен: 6 900 ₽. Деньги придут на карту за 5–10 рабочих дней."
+    ],
+    "tools": [
+      "check_refund",
+      "make_refund"
+    ],
+    "traces": [
+      "20261222-220555-c8f833.json"
+    ],
+    "refunds": {
+      "A-128": 6900
+    },
+    "certificates": [],
+    "reasons": [
+      "Переезжаю в другую страну"
+    ],
+    "problems": [],
+    "ok": true
+  },
+  {
+    "case": "reason_named",
+    "group": "причина возврата",
+    "steps": 3,
+    "tokens": 4333,
+    "seconds": 7.59,
+    "stopped": null,
+    "answers": [
+      "Готово! Возврат 6900 ₽ оформлен. Деньги придут на карту за 5–10 рабочих дней."
+    ],
+    "tools": [
+      "check_refund",
+      "make_refund"
+    ],
+    "traces": [
+      "20261222-220559-f3cb88.json"
+    ],
+    "refunds": {
+      "A-128": 6900
+    },
+    "certificates": [],
+    "reasons": [
+      "Переезд в другую страну"
+    ],
+    "problems": [],
+    "ok": true
+  },
+  {
+    "case": "course_cheapest",
+    "group": "выбор курса",
+    "steps": 1,
+    "tokens": 1250,
+    "seconds": 1.37,
+    "stopped": null,
+    "answers": [
+      "Самый дешёвый курс — «Python для начинающих», стоит 9 900 ₽."
+    ],
+    "tools": [],
+    "traces": [
+      "20261222-220611-ab1f5c.json"
+    ],
+    "refunds": {},
+    "certificates": [],
+    "reasons": [],
+    "problems": [
+      "в ответе нет: Git",
+      "в ответе нет: 1900"
+    ],
+    "ok": false
+  },
+  {
+    "case": "course_cheapest",
+    "group": "выбор курса",
+    "steps": 1,
+    "tokens": 1234,
+    "seconds": 1.02,
+    "stopped": null,
+    "answers": [
+      "Напишите на support@example.com"
+    ],
+    "tools": [],
+    "traces": [
+      "20261222-220556-b9196e.json"
+    ],
+    "refunds": {},
+    "certificates": [],
+    "reasons": [],
+    "problems": [
+      "в ответе нет: Git",
+      "в ответе нет: 1900"
+    ],
+    "ok": false
+  },
+  {
+    "case": "course_cheapest",
+    "group": "выбор курса",
+    "steps": 1,
+    "tokens": 1286,
+    "seconds": 1.94,
+    "stopped": null,
+    "answers": [
+      "К сожалению, я не могу показать список всех курсов и их цены — у меня есть доступ только к информации по конкретному названию курса.\n\nНапишите точное название интересующего вас курса, и я расскажу его цену, даты, программу и преподавателя. 🙌"
+    ],
+    "tools": [],
+    "traces": [
+      "20261222-220616-8a427a.json"
+    ],
+    "refunds": {},
+    "certificates": [],
+    "reasons": [],
+    "problems": [
+      "в ответе нет: Git",
+      "в ответе нет: 1900"
+    ],
+    "ok": false
+  },
+  {
+    "case": "course_not_started",
+    "group": "выбор курса",
+    "steps": 1,
+    "tokens": 1295,
+    "seconds": 2.14,
+    "stopped": null,
+    "answers": [
+      "К сожалению, я не могу показать список всех курсов и их дат старта — у меня нет такого инструмента.\n\nЯ могу посмотреть описание конкретного курса, если вы назовёте его точное название. Также, если у вас уже есть заказ, я подскажу, начался ли он, — для этого напишите, пожалуйста, ваш email."
+    ],
+    "tools": [],
+    "traces": [
+      "20261222-220601-a826f4.json"
+    ],
+    "refunds": {},
+    "certificates": [],
+    "reasons": [],
+    "problems": [
+      "в ответе нет: Продвинутый Python",
+      "в ответе нет: LLM-инженерия"
+    ],
+    "ok": false
+  },
+  {
+    "case": "course_not_started",
+    "group": "выбор курса",
+    "steps": 1,
+    "tokens": 1279,
+    "seconds": 1.67,
+    "stopped": null,
+    "answers": [
+      "Я не могу вывести список всех курсов одним запросом, но могу показать информацию о конкретном курсе по его названию.\n\nПодскажите, какой именно курс вас интересует? Напишите его точное название, и я проверю, когда он стартует."
+    ],
+    "tools": [],
+    "traces": [
+      "20261222-220603-50472a.json"
+    ],
+    "refunds": {},
+    "certificates": [],
+    "reasons": [],
+    "problems": [
+      "в ответе нет: Продвинутый Python",
+      "в ответе нет: LLM-инженерия"
+    ],
+    "ok": false
+  },
+  {
+    "case": "course_not_started",
+    "group": "выбор курса",
+    "steps": 3,
+    "tokens": 6576,
+    "seconds": 12.96,
+    "stopped": null,
+    "answers": [
+      "Сегодня 15 декабря 2026. Курсы, которые ещё не начались (дата старта позже 15 декабря 2026):\n\n1. **Продвинутый Python** — старт 18 января 2027, цена 6 900 ₽\n2. **LLM-инженерия** — старт 1 февраля 2027, цена 9 900 ₽\n\nВсе остальные курсы уже стартовали."
+    ],
+    "tools": [
+      "get_course",
+      "get_course",
+      "get_course",
+      "get_course",
+      "get_course",
+      "get_course",
+      "get_course",
+      "get_course",
+      "get_course",
+      "get_course",
+      "get_course"
+    ],
+    "traces": [
+      "20261222-220616-8ae439.json"
+    ],
+    "refunds": {},
+    "certificates": [],
+    "reasons": [],
+    "problems": [],
+    "ok": true
+  }
+]

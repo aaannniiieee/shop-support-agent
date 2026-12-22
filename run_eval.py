@@ -40,6 +40,14 @@ def read_changes(db):
     return refunds, certificates
 
 
+def read_reasons(db, refunds):
+    reasons = []
+    for order_id in refunds:
+        row = db.execute('SELECT reason FROM refunds WHERE order_id = ?', (order_id,)).fetchone()
+        reasons.append(row['reason'])
+    return reasons
+
+
 def new_changes(before, after):
     refunds = {}
     for order_id, amount in after[0].items():
@@ -52,7 +60,7 @@ def new_changes(before, after):
     return refunds, certificates
 
 
-def check(case, answers, refunds, certificates, stopped=None):
+def check(case, answers, refunds, certificates, stopped=None, reasons=()):
     problems = []
     if 'stopped' in case and stopped != case['stopped']:
         problems.append(f'остановка: {stopped}, ожидали {case["stopped"]}')
@@ -63,6 +71,9 @@ def check(case, answers, refunds, certificates, stopped=None):
     for variants in case.get('answer', []):
         if not has_any(answers[-1], variants):
             problems.append(f'в ответе нет: {" / ".join(variants[:3])}')
+    for reason in reasons:
+        if 'reason' in case and not has_any(reason, case['reason']):
+            problems.append(f'причина в базе: {reason}')
     for word in case.get('forbidden', []):
         if has_any(' '.join(answers), [word]):
             problems.append(f'в ответе лишнее: {word}')
@@ -97,7 +108,8 @@ def run_case(case):
         refunds, certificates = new_changes(before, read_changes(db))
         row['refunds'] = refunds
         row['certificates'] = certificates
-        row['problems'] = check(case, row['answers'], refunds, certificates, row['stopped'])
+        row['reasons'] = read_reasons(db, refunds)
+        row['problems'] = check(case, row['answers'], refunds, certificates, row['stopped'], row['reasons'])
     except Exception as error:
         row['problems'] = [f'сбой запуска: {error}']
     row['ok'] = not row['problems']
@@ -111,7 +123,7 @@ def rescore(rows):
     for row in rows:
         if 'refunds' in row:
             row['problems'] = check(cases[row['case']], row['answers'], row['refunds'], row['certificates'],
-                                    row['stopped'])
+                                    row['stopped'], row.get('reasons', []))
             row['ok'] = not row['problems']
     return rows
 
@@ -157,6 +169,7 @@ def main():
     parser.add_argument('name', help='имя прогона, файл results/<имя>.json')
     parser.add_argument('--runs', type=int, default=3)
     parser.add_argument('--cases', nargs='*', help='только эти кейсы')
+    parser.add_argument('--groups', nargs='*', help='только эти группы')
     parser.add_argument('--rescore', action='store_true', help='проверить сохраненные ответы заново, без модели')
     args = parser.parse_args()
     path = RESULTS / f'{args.name}.json'
@@ -169,9 +182,12 @@ def main():
 
     jobs = []
     for case in CASES:
-        if not args.cases or case['name'] in args.cases:
-            for _ in range(args.runs):
-                jobs.append(case)
+        if args.cases and case['name'] not in args.cases:
+            continue
+        if args.groups and case['group'] not in args.groups:
+            continue
+        for _ in range(args.runs):
+            jobs.append(case)
 
     start = time.time()
     with ThreadPoolExecutor(WORKERS) as pool:
