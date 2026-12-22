@@ -16,20 +16,25 @@ SYSTEM = f'''Ты агент поддержки магазина онлайн-к
 Данные о заказах и курсах бери только из инструментов, ничего не придумывай.
 Если покупатель не назвал email, попроси его.
 Возврат оформляй, только если покупатель прямо об этом попросил.
+Если покупатель назвал и номер заказа, и курс, сверь их с данными заказа. Если они не совпадают,
+ничего не оформляй: скажи, какой курс в этом заказе, и спроси, что покупатель имел в виду.
 
 {RULES}'''
 
 
-def tool(name, description, **params):
+def tool(name, description, optional=(), **params):
     properties = {}
+    required = []
     for param, text in params.items():
         properties[param] = {'type': 'string', 'description': text}
+        if param not in optional:
+            required.append(param)
     return {
         'type': 'function',
         'function': {
             'name': name,
             'description': description,
-            'parameters': {'type': 'object', 'properties': properties, 'required': list(params)},
+            'parameters': {'type': 'object', 'properties': properties, 'required': required},
         },
     }
 
@@ -44,9 +49,11 @@ TOOLS = [
     tool('check_refund', 'Проверить, можно ли вернуть деньги за заказ. Ничего не меняет',
          email=EMAIL, order_id=ORDER_ID),
     tool('make_refund', 'Оформить возврат денег за заказ. Отменить возврат нельзя',
-         email=EMAIL, order_id=ORDER_ID, reason='Причина возврата со слов покупателя'),
+         email=EMAIL, order_id=ORDER_ID, optional=['reason'],
+         reason='Причина словами покупателя. Если он ее не назвал, не заполняй и не придумывай'),
     tool('issue_certificate', 'Выдать сертификат по заказу', email=EMAIL, order_id=ORDER_ID),
-    tool('get_course', 'Показать описание курса: даты, цена, программа, преподаватель',
+    tool('list_courses', 'Показать все курсы магазина: название, цена, дата старта, статус'),
+    tool('get_course', 'Показать описание одного курса: даты, цена, программа, преподаватель',
          title='Точное название курса. Если курса нет, вернется список всех названий'),
 ]
 
@@ -56,6 +63,7 @@ FUNCTIONS = {
     'check_refund': shop.check_refund,
     'make_refund': shop.make_refund,
     'issue_certificate': shop.issue_certificate,
+    'list_courses': shop.list_courses,
 }
 
 

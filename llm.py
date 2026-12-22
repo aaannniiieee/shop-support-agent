@@ -5,7 +5,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-PAUSES = [2, 5, 10, 20, 30, None]
+PAUSES = [2, 5, 10, 20, 30, 30, None]
 
 
 def load_env():

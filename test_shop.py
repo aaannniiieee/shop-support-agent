@@ -67,6 +67,16 @@ def test_refund_returns_paid_amount_not_course_price(db):
     assert shop.get_order(db, ANNA, 'A-107')['status'] == 'refunded'
 
 
+def test_refund_reason(db):
+    shop.make_refund(db, BORIS, 'A-102')
+    shop.make_refund(db, ANNA, 'A-107', 'нет времени')
+    reasons = {}
+    for row in db.execute('SELECT order_id, reason FROM refunds'):
+        reasons[row['order_id']] = row['reason']
+    assert reasons['A-102'] == 'не указана'
+    assert reasons['A-107'] == 'нет времени'
+
+
 def test_refund_only_once(db):
     before = count(db, 'refunds')
     shop.make_refund(db, BORIS, 'A-102', 'не подошел')
@@ -91,6 +101,12 @@ def test_certificate(db):
     assert '2026-12-15' in shop.issue_certificate(db, ANNA, 'A-105')['error']
     assert '2026-08-01' in shop.issue_certificate(db, BORIS_KIM, 'A-110')['error']
     assert '79%' in shop.issue_certificate(db, ANNA, 'A-108')['error']
+
+
+def test_list_courses(db):
+    courses = shop.list_courses(db)['courses']
+    assert len(courses) == 10
+    assert min(courses, key=lambda course: course['price'])['title'] == 'Git для команды'
 
 
 def test_course():

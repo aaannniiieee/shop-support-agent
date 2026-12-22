@@ -95,13 +95,13 @@ def check_refund(db, email, order_id):
     if order is None:
         return not_found(email, order_id)
     allowed, why = refund_decision(order)
-    result = {'order_id': order['id'], 'allowed': allowed, 'why': why}
+    result = {'order_id': order['id'], 'course': order['course'], 'allowed': allowed, 'why': why}
     if allowed:
         result['amount'] = order['amount']
     return result
 
 
-def make_refund(db, email, order_id, reason):
+def make_refund(db, email, order_id, reason=''):
     order = load_order(db, email, order_id)
     if order is None:
         return not_found(email, order_id)
@@ -111,7 +111,7 @@ def make_refund(db, email, order_id, reason):
     with db:
         db.execute(
             'INSERT INTO refunds (order_id, amount, created_at, reason) VALUES (?, ?, ?, ?)',
-            (order['id'], order['amount'], TODAY, reason),
+            (order['id'], order['amount'], TODAY, reason.strip() or 'не указана'),
         )
         db.execute("UPDATE orders SET status = 'refunded' WHERE id = ?", (order['id'],))
     return {'order_id': order['id'], 'refunded': order['amount'], 'note': 'Деньги придут на карту за 5-10 рабочих дней'}
@@ -133,6 +133,13 @@ def issue_certificate(db, email, order_id):
             (order['id'], TODAY),
         )
     return {'order_id': order['id'], 'course': order['course'], 'certificate_at': TODAY}
+
+
+def list_courses(db):
+    courses = []
+    for row in db.execute('SELECT title, price, start_date, status FROM courses ORDER BY start_date'):
+        courses.append(dict(row))
+    return {'courses': courses}
 
 
 def get_course(title):

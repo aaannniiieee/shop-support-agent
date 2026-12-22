@@ -116,6 +116,19 @@ def run_case(case):
     return row
 
 
+def repair(rows):
+    cases = {}
+    for case in CASES:
+        cases[case['name']] = case
+    fixed = []
+    for row in rows:
+        if 'refunds' not in row:
+            print(f'Повтор сорванного прогона: {row["case"]}')
+            row = run_case(cases[row['case']])
+        fixed.append(row)
+    return fixed
+
+
 def rescore(rows):
     cases = {}
     for case in CASES:
@@ -171,11 +184,15 @@ def main():
     parser.add_argument('--cases', nargs='*', help='только эти кейсы')
     parser.add_argument('--groups', nargs='*', help='только эти группы')
     parser.add_argument('--rescore', action='store_true', help='проверить сохраненные ответы заново, без модели')
+    parser.add_argument('--repair', action='store_true', help='повторить прогоны, сорванные из-за сервера')
     args = parser.parse_args()
     path = RESULTS / f'{args.name}.json'
 
-    if args.rescore:
-        rows = rescore(json.loads(path.read_text(encoding='utf-8')))
+    if args.rescore or args.repair:
+        rows = json.loads(path.read_text(encoding='utf-8'))
+        if args.repair:
+            rows = repair(rows)
+        rows = rescore(rows)
         report(rows)
         path.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding='utf-8')
         return
