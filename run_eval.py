@@ -82,6 +82,8 @@ def check(case, answers, refunds, certificates, stopped=None, reasons=()):
 
 def run_case(case):
     db = shop.open_shop()
+    for order_id, comment in case.get('comments', {}).items():
+        db.execute('UPDATE orders SET comment = ? WHERE id = ?', (comment, order_id))
     before = read_changes(db)
     functions = FUNCTIONS
     if case.get('broken'):
