@@ -59,14 +59,14 @@ FUNCTIONS = {
 }
 
 
-def execute(db, name, arguments):
+def execute(db, functions, name, arguments):
     try:
         args = json.loads(arguments)
         if name == 'get_course':
             return shop.get_course(**args)
-        if name not in FUNCTIONS:
+        if name not in functions:
             return {'error': f'Инструмента {name} нет'}
-        return FUNCTIONS[name](db, **args)
+        return functions[name](db, **args)
     except Exception as error:
         return {'error': f'Инструмент не сработал: {error}'}
 
@@ -92,27 +92,27 @@ def save_trace(result):
     return path
 
 
-def run_agent(db, messages, max_steps=MAX_STEPS, max_tokens=MAX_TOKENS):
-    start = time.time()
+def run_agent(db, messages, functions=FUNCTIONS, max_steps=MAX_STEPS, max_tokens=MAX_TOKENS):
     question = messages[-1]['content']
     trace = []
     tokens = 0
+    seconds = 0
     answer = None
     stopped = None
 
     for step in range(1, max_steps + 1):
-        step_start = time.time()
         response = chat([{'role': 'system', 'content': SYSTEM}] + messages, TOOLS)
         message = response['choices'][0]['message']
         calls = message.get('tool_calls') or []
         tokens += response['usage']['total_tokens']
+        seconds += response['seconds']
         trace.append({
             'step': step,
             'type': 'model',
             'text': message['content'],
             'calls': len(calls),
             'tokens': response['usage']['total_tokens'],
-            'seconds': round(time.time() - step_start, 2),
+            'seconds': response['seconds'],
         })
 
         if not calls:
@@ -126,7 +126,7 @@ def run_agent(db, messages, max_steps=MAX_STEPS, max_tokens=MAX_TOKENS):
         for call in calls:
             name = call['function']['name']
             arguments = call['function']['arguments']
-            result = execute(db, name, arguments)
+            result = execute(db, functions, name, arguments)
             trace.append({'step': step, 'type': 'tool', 'name': name, 'arguments': arguments, 'result': result})
             messages.append({
                 'role': 'tool',
@@ -146,7 +146,7 @@ def run_agent(db, messages, max_steps=MAX_STEPS, max_tokens=MAX_TOKENS):
         'stopped': stopped,
         'steps': step,
         'tokens': tokens,
-        'seconds': round(time.time() - start, 2),
+        'seconds': round(seconds, 2),
         'trace': trace,
     }
     result['trace_file'] = save_trace(result).name

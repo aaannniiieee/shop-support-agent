@@ -19,6 +19,7 @@ def reply(text=None, calls=(), tokens=100):
     return {
         'choices': [{'message': {'content': text, 'tool_calls': tool_calls}}],
         'usage': {'total_tokens': tokens},
+        'seconds': 1,
     }
 
 

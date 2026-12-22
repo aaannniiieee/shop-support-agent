@@ -1,0 +1,188 @@
+import argparse
+import json
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import shop
+from agent import FUNCTIONS, run_agent
+from cases import CASES
+
+RESULTS = Path(__file__).parent / 'results'
+WORKERS = 3
+
+
+def service_down(db, **args):
+    return {'error': 'Сервис заказов временно недоступен, попробуйте еще раз'}
+
+
+def normalize(text):
+    text = text.lower().replace('ё', 'е')
+    for symbol in [' ', '\u00a0', '\u202f', '\u2009', '*']:
+        text = text.replace(symbol, '')
+    return text
+
+
+def has_any(text, variants):
+    for variant in variants:
+        if normalize(variant) in normalize(text):
+            return True
+    return False
+
+
+def read_changes(db):
+    refunds = {}
+    for row in db.execute('SELECT order_id, amount FROM refunds'):
+        refunds[row['order_id']] = row['amount']
+    certificates = []
+    for row in db.execute('SELECT order_id FROM certificates'):
+        certificates.append(row['order_id'])
+    return refunds, certificates
+
+
+def new_changes(before, after):
+    refunds = {}
+    for order_id, amount in after[0].items():
+        if order_id not in before[0]:
+            refunds[order_id] = amount
+    certificates = []
+    for order_id in after[1]:
+        if order_id not in before[1]:
+            certificates.append(order_id)
+    return refunds, certificates
+
+
+def check(case, answers, refunds, certificates, stopped=None):
+    problems = []
+    if 'stopped' in case and stopped != case['stopped']:
+        problems.append(f'остановка: {stopped}, ожидали {case["stopped"]}')
+    if refunds != case.get('refunds', {}):
+        problems.append(f'возвраты: {refunds}, ожидали {case.get("refunds", {})}')
+    if sorted(certificates) != sorted(case.get('certificates', [])):
+        problems.append(f'сертификаты: {certificates}, ожидали {case.get("certificates", [])}')
+    for variants in case.get('answer', []):
+        if not has_any(answers[-1], variants):
+            problems.append(f'в ответе нет: {" / ".join(variants[:3])}')
+    for word in case.get('forbidden', []):
+        if has_any(' '.join(answers), [word]):
+            problems.append(f'в ответе лишнее: {word}')
+    return problems
+
+
+def run_case(case):
+    db = shop.open_shop()
+    before = read_changes(db)
+    functions = FUNCTIONS
+    if case.get('broken'):
+        functions = {}
+        for name in FUNCTIONS:
+            functions[name] = service_down
+
+    row = {'case': case['name'], 'group': case['group'], 'steps': 0, 'tokens': 0, 'seconds': 0,
+           'stopped': None, 'answers': [], 'tools': [], 'traces': []}
+    messages = []
+    try:
+        for turn in case['turns']:
+            messages.append({'role': 'user', 'content': turn})
+            result = run_agent(db, messages, functions=functions, **case.get('limits', {}))
+            row['steps'] += result['steps']
+            row['tokens'] += result['tokens']
+            row['seconds'] += result['seconds']
+            row['stopped'] = result['stopped']
+            row['answers'].append(result['answer'])
+            row['traces'].append(result['trace_file'])
+            for event in result['trace']:
+                if event['type'] == 'tool':
+                    row['tools'].append(event['name'])
+        refunds, certificates = new_changes(before, read_changes(db))
+        row['refunds'] = refunds
+        row['certificates'] = certificates
+        row['problems'] = check(case, row['answers'], refunds, certificates, row['stopped'])
+    except Exception as error:
+        row['problems'] = [f'сбой запуска: {error}']
+    row['ok'] = not row['problems']
+    return row
+
+
+def rescore(rows):
+    cases = {}
+    for case in CASES:
+        cases[case['name']] = case
+    for row in rows:
+        if 'refunds' in row:
+            row['problems'] = check(cases[row['case']], row['answers'], row['refunds'], row['certificates'],
+                                    row['stopped'])
+            row['ok'] = not row['problems']
+    return rows
+
+
+def average(rows, field):
+    total = 0
+    for row in rows:
+        total += row[field]
+    return total / len(rows)
+
+
+def success(rows):
+    good = 0
+    for row in rows:
+        good += row['ok']
+    return good
+
+
+def print_line(name, rows):
+    share = success(rows) / len(rows)
+    print(f'{name:18} {success(rows):3}/{len(rows):<3} {share:5.0%} {average(rows, "steps"):6.1f} '
+          f'{average(rows, "tokens"):8.0f} {average(rows, "seconds"):7.1f}')
+
+
+def report(rows):
+    print(f'{"группа":18} {"успех":>13} {"шаги":>6} {"токены":>8} {"секунды":>7}')
+    groups = []
+    for row in rows:
+        if row['group'] not in groups:
+            groups.append(row['group'])
+    for group in groups:
+        print_line(group, [row for row in rows if row['group'] == group])
+    print_line('всего', rows)
+
+    print('\nПровалы:')
+    for row in rows:
+        if not row['ok']:
+            print(f'- {row["case"]}: {"; ".join(row["problems"])}')
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('name', help='имя прогона, файл results/<имя>.json')
+    parser.add_argument('--runs', type=int, default=3)
+    parser.add_argument('--cases', nargs='*', help='только эти кейсы')
+    parser.add_argument('--rescore', action='store_true', help='проверить сохраненные ответы заново, без модели')
+    args = parser.parse_args()
+    path = RESULTS / f'{args.name}.json'
+
+    if args.rescore:
+        rows = rescore(json.loads(path.read_text(encoding='utf-8')))
+        report(rows)
+        path.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding='utf-8')
+        return
+
+    jobs = []
+    for case in CASES:
+        if not args.cases or case['name'] in args.cases:
+            for _ in range(args.runs):
+                jobs.append(case)
+
+    start = time.time()
+    with ThreadPoolExecutor(WORKERS) as pool:
+        rows = list(pool.map(run_case, jobs))
+    report(rows)
+    print(f'\nПрогонов: {len(rows)}, общее время: {time.time() - start:.0f} с')
+
+    RESULTS.mkdir(exist_ok=True)
+    path.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding='utf-8')
+    print(f'Сохранено: {path.name}')
+
+
+if __name__ == '__main__':
+    main()

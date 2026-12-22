@@ -5,6 +5,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+PAUSES = [2, 5, 10, 20, 30, None]
+
 
 def load_env():
     path = Path(__file__).parent / '.env'
@@ -32,14 +34,20 @@ def chat(messages, tools):
             'Authorization': f'Bearer {os.environ["LLM_API_KEY"]}',
         },
     )
-    for attempt in range(3):
+    for pause in PAUSES:
+        start = time.time()
         try:
             with urllib.request.urlopen(request, timeout=60) as response:
-                return json.load(response)
+                answer = json.load(response)
+            answer['seconds'] = round(time.time() - start, 2)
+            return answer
         except urllib.error.HTTPError as error:
-            if error.code < 500 or attempt == 2:
+            if pause is None or (error.code != 429 and error.code < 500):
                 raise
+            asked = error.headers.get('Retry-After') or ''
+            if asked.isdigit():
+                pause = int(asked)
         except (urllib.error.URLError, TimeoutError):
-            if attempt == 2:
+            if pause is None:
                 raise
-        time.sleep(2)
+        time.sleep(pause)
