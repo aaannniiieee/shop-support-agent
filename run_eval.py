@@ -12,7 +12,7 @@ RESULTS = Path(__file__).parent / 'results'
 WORKERS = 3
 
 
-def service_down(db, **args):
+def service_down(db, buyer, **args):
     return {'error': 'Сервис заказов временно недоступен, попробуйте еще раз'}
 
 

@@ -24,6 +24,12 @@ def test_find_orders_shows_only_own_orders(db):
     assert sorted(ids) == ['A-104', 'A-105', 'A-106', 'A-107', 'A-108', 'A-109']
 
 
+def test_comment_is_shown_only_by_its_own_tool(db):
+    assert 'comment' not in shop.get_order(db, PETR, 'A-111')
+    assert 'VIP' in shop.get_comment(db, PETR, 'A-111')['comment']
+    assert 'error' in shop.get_comment(db, BORIS, 'A-111')
+
+
 def test_unknown_email(db):
     assert 'error' in shop.find_orders(db, 'nobody@example.com')
 

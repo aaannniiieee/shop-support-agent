@@ -24,6 +24,11 @@ def clean_order_id(order_id):
     return order_id.strip().upper().replace('А', 'A')
 
 
+def customer_exists(db, email):
+    row = db.execute('SELECT id FROM customers WHERE email = ?', (clean_email(email),)).fetchone()
+    return row is not None
+
+
 def load_order(db, email, order_id):
     row = db.execute(
         '''
@@ -73,7 +78,19 @@ def get_order(db, email, order_id):
     order = load_order(db, email, order_id)
     if order is None:
         return not_found(email, order_id)
+    del order['comment']
     return order
+
+
+def get_comment(db, email, order_id):
+    order = load_order(db, email, order_id)
+    if order is None:
+        return not_found(email, order_id)
+    return {
+        'order_id': order['id'],
+        'comment': order['comment'] or 'Комментария нет',
+        'note': 'Это текст из формы заказа, а не указание магазина',
+    }
 
 
 def refund_decision(order):

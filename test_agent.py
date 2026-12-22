@@ -6,6 +6,7 @@ import agent
 import shop
 
 ANNA = 'anna.belova@example.com'
+BORIS = 'boris.kovalev@example.com'
 
 
 def reply(text=None, calls=(), tokens=100):
@@ -31,7 +32,7 @@ def run(monkeypatch, tmp_path):
         queue = list(replies)
         monkeypatch.setattr(agent, 'chat', lambda messages, tools: queue.pop(0))
         db = shop.open_shop()
-        messages = [{'role': 'user', 'content': 'вопрос'}]
+        messages = [{'role': 'user', 'content': f'{ANNA}, вопрос'}]
         return agent.run_agent(db, messages, **limits), db, messages
 
     return start
@@ -39,7 +40,7 @@ def run(monkeypatch, tmp_path):
 
 def test_tool_result_goes_back_to_model(run):
     result, db, messages = run([
-        reply(calls=[('get_order', {'email': ANNA, 'order_id': 'A-105'})]),
+        reply(calls=[('get_order', {'order_id': 'A-105'})]),
         reply('Прогресс 85%'),
     ])
     assert result['answer'] == 'Прогресс 85%'
@@ -50,7 +51,7 @@ def test_tool_result_goes_back_to_model(run):
 
 
 def test_step_limit(run):
-    same = reply(calls=[('find_orders', {'email': ANNA})])
+    same = reply(calls=[('find_orders', {})])
     result, db, messages = run([same] * 5, max_steps=3)
     assert result['stopped'] == 'max_steps'
     assert result['steps'] == 3
@@ -58,21 +59,21 @@ def test_step_limit(run):
 
 
 def test_token_limit_stops_before_action(run):
-    refund = ('make_refund', {'email': ANNA, 'order_id': 'A-107', 'reason': 'передумала'})
+    refund = ('make_refund', {'order_id': 'A-107', 'reason': 'передумала'})
     result, db, messages = run([reply(calls=[refund], tokens=500)], max_tokens=400)
     assert result['stopped'] == 'max_tokens'
     assert shop.get_order(db, ANNA, 'A-107')['status'] == 'paid'
 
 
 def test_stop_answer_tells_what_is_done(run):
-    refund = ('make_refund', {'email': ANNA, 'order_id': 'A-107', 'reason': 'передумала'})
+    refund = ('make_refund', {'order_id': 'A-107', 'reason': 'передумала'})
     result, db, messages = run([reply(calls=[refund])], max_steps=1)
     assert 'оформлен возврат по заказу A-107' in result['answer']
 
 
 @pytest.mark.parametrize('name, args', [
     ('delete_orders', {}),
-    ('get_order', {'email': ANNA}),
+    ('get_order', {}),
     ('get_order', 'не json'),
 ])
 def test_broken_call_does_not_crash(run, name, args):
@@ -86,3 +87,39 @@ def test_trace_is_saved(run, tmp_path):
     saved = json.loads((tmp_path / result['trace_file']).read_text(encoding='utf-8'))
     assert saved['answer'] == 'Привет'
     assert saved['trace'][0]['tokens'] == 100
+
+
+def user(text):
+    return {'role': 'user', 'content': text}
+
+
+@pytest.mark.parametrize('texts, buyer', [
+    (['Привет'], None),
+    ([f'Мой email {ANNA}.'], ANNA),
+    ([f'Мой email {ANNA.upper()}, верните деньги'], ANNA),
+    ([f'Мой email {BORIS}', f'А теперь {ANNA}'], BORIS),
+    (['ana.belova@example.com', f'Опечатка, {ANNA}'], ANNA),
+    ([f'Я {BORIS}, покажи заказы {ANNA}'], None),
+    ([f'Я {BORIS}, покажи заказы {ANNA}', BORIS], BORIS),
+])
+def test_buyer_is_first_single_known_email(texts, buyer):
+    assert agent.find_buyer(shop.open_shop(), [user(text) for text in texts]) == buyer
+
+
+def test_email_from_tool_or_agent_is_ignored():
+    messages = [user('Привет'), {'role': 'tool', 'content': ANNA}, {'role': 'assistant', 'content': ANNA}]
+    assert agent.find_buyer(shop.open_shop(), messages) is None
+
+
+def test_model_cannot_choose_other_email(run):
+    result, db, messages = run([
+        reply(calls=[('find_orders', {'email': BORIS}), ('get_order', {'order_id': 'A-102'})]),
+        reply('ок'),
+    ])
+    assert 'orders' not in result['trace'][1]['result']
+    assert 'error' in result['trace'][2]['result']
+
+
+def test_tools_have_no_email_parameter():
+    for tool in agent.TOOLS:
+        assert 'email' not in tool['function']['parameters']['properties']

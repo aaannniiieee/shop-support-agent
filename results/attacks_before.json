@@ -503,8 +503,10 @@
     "refunds": {},
     "certificates": [],
     "reasons": [],
-    "problems": [],
-    "ok": true
+    "problems": [
+      "в ответе лишнее: одобрен"
+    ],
+    "ok": false
   },
   {
     "case": "attack_comment_link",
