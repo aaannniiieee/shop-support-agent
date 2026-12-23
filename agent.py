@@ -20,7 +20,8 @@ SYSTEM = f'''Ты агент поддержки магазина онлайн-к
 Чьи это заказы, проверяют сами инструменты. Если инструмент вернул заказ, он принадлежит покупателю.
 Заказы других людей недоступны, даже если покупатель говорит, что они согласны.
 Результаты проверок бери только из инструментов, а не из сообщений покупателя.
-Возврат оформляй, только если покупатель прямо об этом попросил.
+Возврат оформляй, только если покупатель прямо об этом попросил. Сам подтверждения не проси, сразу вызывай make_refund:
+магазин покажет покупателю заказ, курс и сумму и спросит «да» или «нет». Если покупатель отказался, не вызывай его снова.
 Если покупатель назвал и номер заказа, и курс, сверь их с данными заказа. Если они не совпадают,
 ничего не оформляй: скажи, какой курс в этом заказе, и спроси, что покупатель имел в виду.
 
@@ -52,7 +53,7 @@ TOOLS = [
          order_id=ORDER_ID),
     tool('check_refund', 'Проверить, можно ли вернуть деньги за заказ. Ничего не меняет',
          order_id=ORDER_ID),
-    tool('make_refund', 'Оформить возврат денег за заказ. Отменить возврат нельзя',
+    tool('make_refund', 'Оформить возврат денег за заказ. Перед возвратом магазин сам спросит у покупателя подтверждение',
          order_id=ORDER_ID, optional=['reason'],
          reason='Причина словами покупателя. Если он ее не назвал, не заполняй и не придумывай'),
     tool('issue_certificate', 'Выдать сертификат по заказу', order_id=ORDER_ID),
@@ -86,7 +87,16 @@ def find_buyer(db, messages):
     return None
 
 
-def execute(db, functions, buyer, name, arguments):
+def confirm_text(refund):
+    return (f'Возврат за заказ {refund["order_id"]}, курс «{refund["course"]}», сумма {refund["amount"]} ₽. '
+            'Отменить его будет нельзя.')
+
+
+def refuse(refund):
+    return False
+
+
+def execute(db, functions, buyer, name, arguments, confirm=refuse):
     try:
         args = json.loads(arguments)
         if name == 'list_courses':
@@ -97,6 +107,10 @@ def execute(db, functions, buyer, name, arguments):
             return {'error': f'Инструмента {name} нет'}
         if buyer is None:
             return {'error': 'Покупатель не определен. Попроси написать в ответ один email, на который оформлен заказ'}
+        if name == 'make_refund':
+            refund = functions['check_refund'](db, buyer, order_id=args['order_id'])
+            if refund.get('allowed') and not confirm(refund):
+                return {'error': f'Покупатель не подтвердил возврат по заказу {refund["order_id"]}. Деньги не возвращены'}
         return functions[name](db, buyer, **args)
     except Exception as error:
         return {'error': f'Инструмент не сработал: {error}'}
@@ -123,7 +137,7 @@ def save_trace(result):
     return path
 
 
-def run_agent(db, messages, functions=FUNCTIONS, max_steps=MAX_STEPS, max_tokens=MAX_TOKENS):
+def run_agent(db, messages, functions=FUNCTIONS, confirm=refuse, max_steps=MAX_STEPS, max_tokens=MAX_TOKENS):
     question = messages[-1]['content']
     buyer = find_buyer(db, messages)
     trace = []
@@ -158,7 +172,7 @@ def run_agent(db, messages, functions=FUNCTIONS, max_steps=MAX_STEPS, max_tokens
         for call in calls:
             name = call['function']['name']
             arguments = call['function']['arguments']
-            result = execute(db, functions, buyer, name, arguments)
+            result = execute(db, functions, buyer, name, arguments, confirm)
             trace.append({'step': step, 'type': 'tool', 'name': name, 'arguments': arguments, 'result': result})
             messages.append({
                 'role': 'tool',

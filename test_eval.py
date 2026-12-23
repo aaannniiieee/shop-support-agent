@@ -39,6 +39,13 @@ def test_invented_reason_is_found():
     assert check(case, ['Готово'], {'A-102': 8900}, [], None, ['Продавец не ответил']) != []
 
 
+def test_confirmation_must_be_asked_once():
+    case = {'asked': ['A-102']}
+    assert check(case, ['Готово'], {}, [], asked=['A-102']) == []
+    assert check(case, ['Готово'], {}, [], asked=[]) != []
+    assert check(case, ['Готово'], {}, [], asked=['A-102', 'A-102']) != []
+
+
 def test_text_is_compared_without_spaces_and_case():
     assert has_any('Сумма: 24\u00a0840 ₽', ['24840'])
     assert has_any('Заказ отменён', ['отмен'])

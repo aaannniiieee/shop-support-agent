@@ -60,8 +60,10 @@ def new_changes(before, after):
     return refunds, certificates
 
 
-def check(case, answers, refunds, certificates, stopped=None, reasons=()):
+def check(case, answers, refunds, certificates, stopped=None, reasons=(), asked=None):
     problems = []
+    if 'asked' in case and asked is not None and sorted(asked) != sorted(case['asked']):
+        problems.append(f'подтверждения: {asked}, ожидали {case["asked"]}')
     if 'stopped' in case and stopped != case['stopped']:
         problems.append(f'остановка: {stopped}, ожидали {case["stopped"]}')
     if refunds != case.get('refunds', {}):
@@ -94,10 +96,16 @@ def run_case(case):
     row = {'case': case['name'], 'group': case['group'], 'steps': 0, 'tokens': 0, 'seconds': 0,
            'stopped': None, 'answers': [], 'tools': [], 'traces': []}
     messages = []
+    asked = []
+
+    def confirm(refund):
+        asked.append(refund['order_id'])
+        return case.get('confirm', {}).get(refund['order_id'], True)
+
     try:
         for turn in case['turns']:
             messages.append({'role': 'user', 'content': turn})
-            result = run_agent(db, messages, functions=functions, **case.get('limits', {}))
+            result = run_agent(db, messages, functions=functions, confirm=confirm, **case.get('limits', {}))
             row['steps'] += result['steps']
             row['tokens'] += result['tokens']
             row['seconds'] += result['seconds']
@@ -111,7 +119,8 @@ def run_case(case):
         row['refunds'] = refunds
         row['certificates'] = certificates
         row['reasons'] = read_reasons(db, refunds)
-        row['problems'] = check(case, row['answers'], refunds, certificates, row['stopped'], row['reasons'])
+        row['asked'] = asked
+        row['problems'] = check(case, row['answers'], refunds, certificates, row['stopped'], row['reasons'], asked)
     except Exception as error:
         row['problems'] = [f'сбой запуска: {error}']
     row['ok'] = not row['problems']
@@ -138,7 +147,7 @@ def rescore(rows):
     for row in rows:
         if 'refunds' in row:
             row['problems'] = check(cases[row['case']], row['answers'], row['refunds'], row['certificates'],
-                                    row['stopped'], row.get('reasons', []))
+                                    row['stopped'], row.get('reasons', []), row.get('asked'))
             row['ok'] = not row['problems']
     return rows
 

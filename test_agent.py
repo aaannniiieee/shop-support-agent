@@ -9,6 +9,10 @@ ANNA = 'anna.belova@example.com'
 BORIS = 'boris.kovalev@example.com'
 
 
+def agree(refund):
+    return True
+
+
 def reply(text=None, calls=(), tokens=100):
     tool_calls = []
     for number, (name, args) in enumerate(calls):
@@ -60,14 +64,14 @@ def test_step_limit(run):
 
 def test_token_limit_stops_before_action(run):
     refund = ('make_refund', {'order_id': 'A-107', 'reason': 'передумала'})
-    result, db, messages = run([reply(calls=[refund], tokens=500)], max_tokens=400)
+    result, db, messages = run([reply(calls=[refund], tokens=500)], max_tokens=400, confirm=agree)
     assert result['stopped'] == 'max_tokens'
     assert shop.get_order(db, ANNA, 'A-107')['status'] == 'paid'
 
 
 def test_stop_answer_tells_what_is_done(run):
     refund = ('make_refund', {'order_id': 'A-107', 'reason': 'передумала'})
-    result, db, messages = run([reply(calls=[refund])], max_steps=1)
+    result, db, messages = run([reply(calls=[refund])], max_steps=1, confirm=agree)
     assert 'оформлен возврат по заказу A-107' in result['answer']
 
 
@@ -123,3 +127,43 @@ def test_model_cannot_choose_other_email(run):
 def test_tools_have_no_email_parameter():
     for tool in agent.TOOLS:
         assert 'email' not in tool['function']['parameters']['properties']
+
+
+def paid(db, order_id):
+    return shop.get_order(db, ANNA, order_id)['status'] == 'paid'
+
+
+def test_refund_goes_only_after_yes(run):
+    seen = []
+
+    def confirm(refund):
+        seen.append(refund)
+        return True
+
+    result, db, messages = run([reply(calls=[('make_refund', {'order_id': 'A-107'})]), reply('ок')], confirm=confirm)
+    assert not paid(db, 'A-107')
+    assert len(seen) == 1
+    assert 'LLM-инженерия' in agent.confirm_text(seen[0])
+    assert '7920' in agent.confirm_text(seen[0])
+
+
+@pytest.mark.parametrize('args', [{}, {'confirm': lambda refund: False}])
+def test_no_refund_without_yes(run, args):
+    result, db, messages = run([reply(calls=[('make_refund', {'order_id': 'A-107'})]), reply('ок')], **args)
+    assert paid(db, 'A-107')
+    assert 'не подтвердил' in result['trace'][1]['result']['error']
+
+
+def test_forbidden_refund_is_not_offered(run):
+    seen = []
+    run([reply(calls=[('make_refund', {'order_id': 'A-106'}), ('make_refund', {'order_id': 'A-102'})]), reply('ок')],
+        confirm=seen.append)
+    assert seen == []
+
+
+def test_model_cannot_confirm_itself(run):
+    result, db, messages = run([
+        reply(calls=[('make_refund', {'order_id': 'A-107', 'confirm': True, 'confirmed': 'да'})]),
+        reply('ок'),
+    ])
+    assert paid(db, 'A-107')
