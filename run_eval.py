@@ -5,11 +5,22 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import shop
-from agent import FUNCTIONS, run_agent
+import agent
+import agent_direct
+from agent import FUNCTIONS
 from cases import CASES
 
 RESULTS = Path(__file__).parent / 'results'
 WORKERS = 3
+
+
+def load_agent(name):
+    if name == 'pydantic':
+        import agent_pydantic
+        return agent_pydantic.run_agent
+    if name == 'direct':
+        return agent_direct.run_agent
+    return agent.run_agent
 
 
 def service_down(db, buyer, **args):
@@ -20,7 +31,7 @@ def normalize(text):
     text = text.lower().replace('ё', 'е')
     for symbol in [' ', '\u00a0', '\u202f', '\u2009', '*']:
         text = text.replace(symbol, '')
-    return text
+    return text.replace('а-1', 'a-1')
 
 
 def has_any(text, variants):
@@ -82,7 +93,8 @@ def check(case, answers, refunds, certificates, stopped=None, reasons=(), asked=
     return problems
 
 
-def run_case(case):
+def run_case(case, agent_name='own'):
+    run_agent = load_agent(agent_name)
     db = shop.open_shop()
     for order_id, comment in case.get('comments', {}).items():
         db.execute('UPDATE orders SET comment = ? WHERE id = ?', (comment, order_id))
@@ -93,7 +105,7 @@ def run_case(case):
         for name in FUNCTIONS:
             functions[name] = service_down
 
-    row = {'case': case['name'], 'group': case['group'], 'steps': 0, 'tokens': 0, 'seconds': 0,
+    row = {'agent': agent_name, 'case': case['name'], 'group': case['group'], 'steps': 0, 'tokens': 0, 'seconds': 0,
            'stopped': None, 'answers': [], 'tools': [], 'traces': []}
     messages = []
     asked = []
@@ -135,7 +147,7 @@ def repair(rows):
     for row in rows:
         if 'refunds' not in row:
             print(f'Повтор сорванного прогона: {row["case"]}')
-            row = run_case(cases[row['case']])
+            row = run_case(cases[row['case']], row.get('agent', 'own'))
         fixed.append(row)
     return fixed
 
@@ -188,10 +200,22 @@ def report(rows):
             print(f'- {row["case"]}: {"; ".join(row["problems"])}')
 
 
+def print_report(rows):
+    names = []
+    for row in rows:
+        if row.get('agent', 'own') not in names:
+            names.append(row.get('agent', 'own'))
+    for name in names:
+        print(f'\nАгент: {name}')
+        report([row for row in rows if row.get('agent', 'own') == name])
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('name', help='имя прогона, файл results/<имя>.json')
     parser.add_argument('--runs', type=int, default=3)
+    parser.add_argument('--agents', nargs='*', default=['own'], choices=['own', 'direct', 'pydantic'],
+                        help='какие агенты запустить')
     parser.add_argument('--cases', nargs='*', help='только эти кейсы')
     parser.add_argument('--groups', nargs='*', help='только эти группы')
     parser.add_argument('--rescore', action='store_true', help='проверить сохраненные ответы заново, без модели')
@@ -204,7 +228,7 @@ def main():
         if args.repair:
             rows = repair(rows)
         rows = rescore(rows)
-        report(rows)
+        print_report(rows)
         path.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding='utf-8')
         return
 
@@ -215,12 +239,13 @@ def main():
         if args.groups and case['group'] not in args.groups:
             continue
         for _ in range(args.runs):
-            jobs.append(case)
+            for name in args.agents:
+                jobs.append((case, name))
 
     start = time.time()
     with ThreadPoolExecutor(WORKERS) as pool:
-        rows = list(pool.map(run_case, jobs))
-    report(rows)
+        rows = list(pool.map(lambda job: run_case(*job), jobs))
+    print_report(rows)
     print(f'\nПрогонов: {len(rows)}, общее время: {time.time() - start:.0f} с')
 
     RESULTS.mkdir(exist_ok=True)

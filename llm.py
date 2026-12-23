@@ -23,9 +23,10 @@ def chat(messages, tools):
     body = {
         'model': os.environ['LLM_MODEL'],
         'messages': messages,
-        'tools': tools,
         'chat_template_kwargs': {'enable_thinking': False},
     }
+    if tools:
+        body['tools'] = tools
     request = urllib.request.Request(
         f'{os.environ["LLM_BASE_URL"].rstrip("/")}/chat/completions',
         data=json.dumps(body).encode(),

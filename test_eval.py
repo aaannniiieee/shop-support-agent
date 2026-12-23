@@ -49,6 +49,7 @@ def test_confirmation_must_be_asked_once():
 def test_text_is_compared_without_spaces_and_case():
     assert has_any('Сумма: 24\u00a0840 ₽', ['24840'])
     assert has_any('Заказ отменён', ['отмен'])
+    assert has_any('Заказ \u0410-107', ['A-107'])
 
 
 def test_case_names_are_unique():
