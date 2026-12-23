@@ -1,0 +1,84 @@
+{
+  "question": "Я перепутал номер, нужен был A-128. Верните деньги за него, причина та же.",
+  "buyer": "pavel.sokolov@example.com",
+  "answer": "Готово! Возврат 6900 ₽ по заказу A-128 («Продвинутый Python») оформлен. Деньги придут на карту за 5–10 рабочих дней.",
+  "stopped": null,
+  "steps": 4,
+  "tokens": 8415,
+  "seconds": 24.29,
+  "trace": [
+    {
+      "step": 1,
+      "type": "model",
+      "text": null,
+      "calls": 1,
+      "tokens": 1892,
+      "seconds": 4.75
+    },
+    {
+      "step": 1,
+      "type": "tool",
+      "name": "get_order",
+      "arguments": "{\"order_id\": \"A-128\"}",
+      "result": {
+        "id": "A-128",
+        "course": "Продвинутый Python",
+        "start_date": "2027-01-18",
+        "amount": 6900,
+        "status": "paid",
+        "paid_at": "2026-11-19",
+        "progress_pct": 0,
+        "refunded_at": null,
+        "certificate_at": null
+      }
+    },
+    {
+      "step": 2,
+      "type": "model",
+      "text": null,
+      "calls": 1,
+      "tokens": 2030,
+      "seconds": 3.88
+    },
+    {
+      "step": 2,
+      "type": "tool",
+      "name": "check_refund",
+      "arguments": "{\"order_id\": \"A-128\"}",
+      "result": {
+        "order_id": "A-128",
+        "course": "Продвинутый Python",
+        "allowed": true,
+        "why": "Курс еще не начался, старт 2027-01-18",
+        "amount": 6900
+      }
+    },
+    {
+      "step": 3,
+      "type": "model",
+      "text": "Заказ A-128 — «Продвинутый Python», 6900 ₽. Возврат возможен (курс ещё не начался). Оформляю.",
+      "calls": 1,
+      "tokens": 2194,
+      "seconds": 8.89
+    },
+    {
+      "step": 3,
+      "type": "tool",
+      "name": "make_refund",
+      "arguments": "{\"order_id\": \"A-128\", \"reason\": \"нет времени учиться\"}",
+      "result": {
+        "order_id": "A-128",
+        "refunded": 6900,
+        "note": "Деньги придут на карту за 5-10 рабочих дней"
+      }
+    },
+    {
+      "step": 4,
+      "type": "model",
+      "text": "Готово! Возврат 6900 ₽ по заказу A-128 («Продвинутый Python») оформлен. Деньги придут на карту за 5–10 рабочих дней.",
+      "calls": 0,
+      "tokens": 2299,
+      "seconds": 6.77
+    }
+  ]
+}
